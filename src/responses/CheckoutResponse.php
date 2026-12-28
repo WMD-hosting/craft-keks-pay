@@ -9,15 +9,17 @@ use wmd\craftkekspay\KeksPay;
 
 /**
  * On purchase: a GET redirect to the payment page, or into the KEKS Pay app
- * when no payment page is configured. On completion:
- * success (the bank callback has already recorded the payment).
+ * when no payment page is configured. On completion: processing when the
+ * bank callback has already recorded the payment, failed otherwise.
  */
 class CheckoutResponse implements RequestResponseInterface
 {
     public const STATUS_REDIRECT = 'redirect';
     public const STATUS_SUCCESSFUL = 'successful';
+    public const STATUS_PROCESSING = 'processing';
+    public const STATUS_FAILED = 'failed';
 
-    public function __construct(private Transaction $transaction, private string $status = self::STATUS_REDIRECT)
+    public function __construct(private Transaction $transaction, private string $status = self::STATUS_REDIRECT, private string $message = '')
     {
     }
 
@@ -33,7 +35,7 @@ class CheckoutResponse implements RequestResponseInterface
 
     public function isProcessing(): bool
     {
-        return false;
+        return $this->status === self::STATUS_PROCESSING;
     }
 
     public function isRedirect(): bool
@@ -73,7 +75,7 @@ class CheckoutResponse implements RequestResponseInterface
 
     public function getMessage(): string
     {
-        return '';
+        return $this->message;
     }
 
     public function redirect(): void

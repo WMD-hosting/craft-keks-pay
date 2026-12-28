@@ -18,7 +18,7 @@ class Settings extends Model
     /** @var string 3DES key issued by KEKS Pay, used for the refund hash. */
     public string $key = '';
 
-    /** @var string Token the bank sends as `Authorization: Token …` on the callback; empty disables the check. */
+    /** @var string Token the bank sends as `Authorization: Token …` on the callback; without one every callback is refused. */
     public string $authToken = '';
 
     /** @var string KEKS Pay app base URL for the payment deep link. */
@@ -45,7 +45,7 @@ class Settings extends Model
     public function rules(): array
     {
         return [
-            [['cid', 'tid', 'key', 'storeUrl', 'storeUrlApi'], 'required'],
+            [['cid', 'tid', 'key', 'authToken', 'storeUrl', 'storeUrlApi'], 'required'],
         ];
     }
 }

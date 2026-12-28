@@ -17,7 +17,7 @@ return [
     'Key' => 'Ključ',
     '3DES key issued by KEKS Pay, used to sign refunds. Prefer an environment variable, e.g. $KEKS_KEY.' => '3DES ključ koji izdaje KEKS Pay, potpisuje povrate. Preporuka je varijabla okoline, npr. $KEKS_KEY.',
     'Callback token' => 'Token za callback',
-    'Token the bank sends on the payment callback as "Authorization: Token …". Leave empty if KEKS Pay did not set one up for you.' => 'Token koji banka šalje na callback kao "Authorization: Token …". Prazno ako ga KEKS Pay nije postavio.',
+    'Token the bank sends on the payment callback as "Authorization: Token …". Required: without it every callback is refused.' => 'Token koji banka šalje na callback kao "Authorization: Token …". Obavezan: bez njega se odbija svaki callback.',
     'Endpoints' => 'Adrese',
     'App URL' => 'URL aplikacije',
     'Base of the payment deep link, normally https://kekspay.hr/.' => 'Osnova deep linka za plaćanje, u pravilu https://kekspay.hr/.',

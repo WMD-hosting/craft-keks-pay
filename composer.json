@@ -36,11 +36,17 @@
     },
     "require-dev": {
         "craftcms/ecs": "dev-main",
-        "craftcms/phpstan": "dev-main"
+        "craftcms/phpstan": "dev-main",
+        "phpunit/phpunit": "^10.5"
     },
     "autoload": {
         "psr-4": {
             "wmd\\craftkekspay\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "wmd\\craftkekspay\\tests\\": "tests/"
         }
     },
     "extra": {
@@ -53,6 +59,7 @@
         "class": "wmd\\craftkekspay\\KeksPay"
     },
     "scripts": {
+        "test": "phpunit",
         "check-cs": "ecs check --ansi",
         "fix-cs": "ecs check --ansi --fix",
         "phpstan": "phpstan --memory-limit=1G"

@@ -1,5 +1,14 @@
 # Release Notes for KEKS Pay
 
+## 1.1.1 - 2026-12-28 [CRITICAL]
+
+> {warning} The bank callback now needs the **Callback token** setting (the Authorization token KEKS Pay issued). A store without one answers every callback with 403 and logs an error, so set it before updating.
+
+- The bank callback refused nothing when no Authorization token was configured. It now fails closed: no token means every callback is refused. The settings can no longer be saved without a token.
+- Two "paid" callbacks for one order arriving together could both record a success. Callbacks are serialised per order, and a "paid" callback for an order that already has a KEKS Pay success records nothing. A callback that cannot get the order's lock within 15 seconds gets a 503, so the bank retries it.
+- `completePurchase()` reported success without looking at the order, so Commerce's complete-payment URL could record a payment KEKS Pay never confirmed, or count a confirmed one twice. It now records nothing: "processing" when the callback has already recorded the payment, a failure otherwise.
+- The callback's success transaction is a child of the checkout's redirect transaction, as Commerce expects, instead of a separate one.
+
 ## 1.1.0 - 2026-10-15
 
 - New **Payment page** setting. When set (e.g. `checkout/keks-pay?number={number}`), "Pay" sends the customer to that site page instead of straight into the app, so desktop customers get a QR code to scan. Empty keeps the old redirect into the app.

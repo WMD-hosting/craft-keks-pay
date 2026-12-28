@@ -27,7 +27,7 @@ Then **Commerce → System Settings → Gateways → New gateway**, type
 | Setting | Notes |
 |---|---|
 | CID, TID, Key | issued by KEKS Pay; environment variables are supported |
-| Callback token | the bank sends it as `Authorization: Token …`; empty disables the check |
+| Callback token | the bank sends it as `Authorization: Token …`; required, an empty token refuses every callback |
 | App URL | `https://kekspay.hr/` |
 | API URL | `https://kekspayuat.erstebank.hr/` while testing; KEKS Pay gives you the production host |
 | Logo | shown next to the payment method, `craft.keks.logo` in templates |
@@ -65,8 +65,9 @@ works as well.
 3. The customer confirms in the app. The bank calls the callback with
    `status`, `message`, `bill_id` and `amount`; the plugin checks the token,
    matches the amount to the order, records a purchase transaction and marks
-   the order paid, which completes it. Repeated callbacks for a paid order are
-   acknowledged without duplicating the transaction.
+   the order paid, which completes it. Callbacks are handled one at a time
+   per order, and a repeated "paid" callback is acknowledged without a second
+   transaction.
 4. The payment page polls `pollUrl` (`keks-pay/keks/check-transaction?number=…`).
    It answers `{"result": true, "url": …}` once the order is paid (go to the
    order's return URL), `{"failed": true, "url": …}` when the bank reported a

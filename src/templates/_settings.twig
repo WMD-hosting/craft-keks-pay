@@ -27,8 +27,8 @@
 
 {{ forms.autosuggestField({
     label: 'Callback token'|t(t),
-    instructions: 'Token the bank sends on the payment callback as "Authorization: Token …". Leave empty if KEKS Pay did not set one up for you.'|t(t),
-    id: 'authToken', name: 'authToken', value: settings.authToken, suggestEnvVars: true,
+    instructions: 'Token the bank sends on the payment callback as "Authorization: Token …". Required: without it every callback is refused.'|t(t),
+    id: 'authToken', name: 'authToken', value: settings.authToken, required: true, suggestEnvVars: true,
 }) }}
 
 <hr>

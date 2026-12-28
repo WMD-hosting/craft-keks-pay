@@ -15,6 +15,7 @@ use craft\commerce\records\Transaction as TransactionRecord;
 use craft\helpers\App;
 use craft\web\Response as WebResponse;
 use craft\web\View;
+use wmd\craftkekspay\helpers\Settlement;
 use wmd\craftkekspay\KeksPay;
 use wmd\craftkekspay\responses\CheckoutResponse;
 use wmd\craftkekspay\responses\RefundResponse;
@@ -67,9 +68,18 @@ class KeksGateway extends BaseGateway
         return new CheckoutResponse($transaction);
     }
 
+    /**
+     * Only the bank callback records the payment. Commerce saves this response
+     * as a child transaction, so a paid order gets "processing" (a second
+     * success would count the payment twice) and an unpaid one a failure.
+     */
     public function completePurchase(Transaction $transaction): RequestResponseInterface
     {
-        return new CheckoutResponse($transaction, CheckoutResponse::STATUS_SUCCESSFUL);
+        $settled = Settlement::withLock(Craft::$app->getMutex(), (int)$transaction->orderId, fn(): bool => $this->isSettled((int)$transaction->orderId));
+
+        return $settled
+            ? new CheckoutResponse($transaction, CheckoutResponse::STATUS_PROCESSING, 'The bank callback has recorded this payment.')
+            : new CheckoutResponse($transaction, CheckoutResponse::STATUS_FAILED, 'KEKS Pay has not confirmed this payment.');
     }
 
     public function authorize(Transaction $transaction, BasePaymentForm $form): RequestResponseInterface
@@ -117,7 +127,12 @@ class KeksGateway extends BaseGateway
 
         $settings = KeksPay::getInstance()->getSettings();
         $token = (string)App::parseEnv($settings->authToken);
-        if ($token !== '' && !hash_equals("Token {$token}", (string)$request->getHeaders()->get('Authorization'))) {
+        if (!self::authorizationMatches($token, (string)$request->getHeaders()->get('Authorization'))) {
+            if ($token === '') {
+                Craft::error('KEKS Pay callback refused: no Authorization token is set in the plugin settings.', __METHOD__);
+            } else {
+                Craft::warning('KEKS Pay callback refused: the Authorization header does not match.', __METHOD__);
+            }
             $response->setStatusCode(403);
             $response->data = ['status' => 403, 'message' => 'The Authorization token is missing or incorrect.'];
             return $response;
@@ -146,12 +161,23 @@ class KeksGateway extends BaseGateway
             return $response;
         }
 
-        if ($paid && $order->getIsPaid()) {
-            $response->data = ['status' => 0, 'message' => 'Accepted'];
+        // Two quick "paid" callbacks would both see an unpaid order and both
+        // record a success. Serialise per order and re-read inside the lock.
+        $recorded = Settlement::withLock(Craft::$app->getMutex(), (int)$order->id, function() use ($order, $body, $paid): bool {
+            if ($paid && $this->isSettled((int)$order->id)) {
+                return false;
+            }
+            $fresh = Commerce::getInstance()->getOrders()->getOrderById((int)$order->id) ?? $order;
+            $this->record($fresh, $body, $paid ? TransactionRecord::STATUS_SUCCESS : TransactionRecord::STATUS_FAILED);
+            return true;
+        });
+
+        if ($recorded === null) {
+            Craft::warning("KEKS Pay callback for order {$order->id} timed out waiting for another callback.", __METHOD__);
+            $response->setStatusCode(503);
+            $response->data = ['status' => 503, 'message' => 'Another callback for this order is being processed.'];
             return $response;
         }
-
-        $this->record($order, $body, $paid ? TransactionRecord::STATUS_SUCCESS : TransactionRecord::STATUS_FAILED);
 
         $response->data = $paid
             ? ['status' => 0, 'message' => 'Accepted']
@@ -161,14 +187,33 @@ class KeksGateway extends BaseGateway
     }
 
     /**
+     * The callback is genuine only with the configured token. No token
+     * configured means every callback is refused, never that none is checked.
+     */
+    public static function authorizationMatches(string $token, string $header): bool
+    {
+        return $token !== '' && hash_equals("Token {$token}", $header);
+    }
+
+    /**
+     * Whether a success from this gateway is already recorded, read from the
+     * database rather than the order's cached transactions.
+     */
+    private function isSettled(int $orderId): bool
+    {
+        return Settlement::isSettled(Commerce::getInstance()->getTransactions()->getAllTransactionsByOrderId($orderId), [(int)$this->id]);
+    }
+
+    /**
      * Record the callback as a purchase transaction on the order, as a child
-     * of the pending transaction the checkout opened when one exists.
+     * of the transaction the checkout opened (redirect or pending) when one exists.
      */
     private function record(Order $order, array $body, string $status): void
     {
         $transactions = Commerce::getInstance()->getTransactions();
         $parent = $order->getLastTransaction();
-        if ($parent && ($parent->gatewayId !== $this->id || $parent->status !== TransactionRecord::STATUS_PENDING)) {
+        $open = [TransactionRecord::STATUS_REDIRECT, TransactionRecord::STATUS_PENDING];
+        if ($parent && ($parent->gatewayId !== $this->id || !in_array($parent->status, $open, true))) {
             $parent = null;
         }
 
